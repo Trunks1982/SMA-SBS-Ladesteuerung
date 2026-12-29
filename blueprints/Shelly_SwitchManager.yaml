@@ -7,6 +7,8 @@ blueprint:
     Halten: dimmt die Lampen, die gerade an sind. Ist alles aus, wird
     Stimmung 1 von unten hochgedimmt.
   domain: automation
+  homeassistant:
+    min_version: 2024.10.0
   input:
     taster:
       name: Shelly i4
@@ -23,53 +25,152 @@ blueprint:
           min: 1
           max: 4
           mode: box
-    lampen_1:
-      name: "1x tippen: Lampen"
-      selector:
-        entity:
-          multiple: true
-          filter:
-            - domain: light
-    hell_1:
-      name: "1x tippen: Helligkeit"
-      default: 100
-      selector:
-        number:
-          min: 1
-          max: 100
-          unit_of_measurement: "%"
-    lampen_2:
-      name: "2x tippen: Lampen"
-      default: []
-      selector:
-        entity:
-          multiple: true
-          filter:
-            - domain: light
-    hell_2:
-      name: "2x tippen: Helligkeit"
-      default: 50
-      selector:
-        number:
-          min: 1
-          max: 100
-          unit_of_measurement: "%"
-    lampen_3:
-      name: "3x tippen: Lampen"
-      default: []
-      selector:
-        entity:
-          multiple: true
-          filter:
-            - domain: light
-    hell_3:
-      name: "3x tippen: Helligkeit"
-      default: 100
-      selector:
-        number:
-          min: 1
-          max: 100
-          unit_of_measurement: "%"
+    stimmung_1:
+      name: "1x tippen (Stimmung 1)"
+      icon: mdi:numeric-1-circle
+      input:
+        lampen_1:
+          name: Lampen
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: light
+        hell_1:
+          name: Helligkeit
+          default: 100
+          selector:
+            number:
+              min: 1
+              max: 100
+              unit_of_measurement: "%"
+        farbart_1:
+          name: Farbe
+          description: Dimmbare Lampen ohne Farbe ignorieren es. Reine Weißton-Lampen nehmen bei "Farbe" einen ähnlichen Weißton.
+          default: keine
+          selector:
+            select:
+              mode: dropdown
+              options:
+                - label: Nicht ändern
+                  value: keine
+                - label: Farbe (unten wählen)
+                  value: farbe
+                - label: Weißton (unten wählen)
+                  value: weiss
+        farbe_1:
+          name: Farbton
+          description: Nur wirksam, wenn oben "Farbe" gewählt ist.
+          default: [255, 147, 41]
+          selector:
+            color_rgb:
+        weiss_1:
+          name: Weißton
+          description: Nur wirksam, wenn oben "Weißton" gewählt ist. Klein = warm, groß = kalt.
+          default: 2700
+          selector:
+            color_temp:
+              unit: kelvin
+              min: 2000
+              max: 6500
+    stimmung_2:
+      name: "2x tippen (Stimmung 2)"
+      icon: mdi:numeric-2-circle
+      input:
+        lampen_2:
+          name: Lampen
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: light
+        hell_2:
+          name: Helligkeit
+          default: 50
+          selector:
+            number:
+              min: 1
+              max: 100
+              unit_of_measurement: "%"
+        farbart_2:
+          name: Farbe
+          description: Dimmbare Lampen ohne Farbe ignorieren es. Reine Weißton-Lampen nehmen bei "Farbe" einen ähnlichen Weißton.
+          default: keine
+          selector:
+            select:
+              mode: dropdown
+              options:
+                - label: Nicht ändern
+                  value: keine
+                - label: Farbe (unten wählen)
+                  value: farbe
+                - label: Weißton (unten wählen)
+                  value: weiss
+        farbe_2:
+          name: Farbton
+          description: Nur wirksam, wenn oben "Farbe" gewählt ist.
+          default: [255, 147, 41]
+          selector:
+            color_rgb:
+        weiss_2:
+          name: Weißton
+          description: Nur wirksam, wenn oben "Weißton" gewählt ist. Klein = warm, groß = kalt.
+          default: 2700
+          selector:
+            color_temp:
+              unit: kelvin
+              min: 2000
+              max: 6500
+    stimmung_3:
+      name: "3x tippen (Stimmung 3)"
+      icon: mdi:numeric-3-circle
+      input:
+        lampen_3:
+          name: Lampen
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: light
+        hell_3:
+          name: Helligkeit
+          default: 100
+          selector:
+            number:
+              min: 1
+              max: 100
+              unit_of_measurement: "%"
+        farbart_3:
+          name: Farbe
+          description: Dimmbare Lampen ohne Farbe ignorieren es. Reine Weißton-Lampen nehmen bei "Farbe" einen ähnlichen Weißton.
+          default: keine
+          selector:
+            select:
+              mode: dropdown
+              options:
+                - label: Nicht ändern
+                  value: keine
+                - label: Farbe (unten wählen)
+                  value: farbe
+                - label: Weißton (unten wählen)
+                  value: weiss
+        farbe_3:
+          name: Farbton
+          description: Nur wirksam, wenn oben "Farbe" gewählt ist.
+          default: [255, 147, 41]
+          selector:
+            color_rgb:
+        weiss_3:
+          name: Weißton
+          description: Nur wirksam, wenn oben "Weißton" gewählt ist. Klein = warm, groß = kalt.
+          default: 2700
+          selector:
+            color_temp:
+              unit: kelvin
+              min: 2000
+              max: 6500
     andere_aus:
       name: Andere Lampen ausschalten
       description: >
@@ -107,8 +208,26 @@ variables:
   hell_1: !input hell_1
   hell_2: !input hell_2
   hell_3: !input hell_3
+  farbart_1: !input farbart_1
+  farbe_1: !input farbe_1
+  weiss_1: !input weiss_1
+  farbart_2: !input farbart_2
+  farbe_2: !input farbe_2
+  weiss_2: !input weiss_2
+  farbart_3: !input farbart_3
+  farbe_3: !input farbe_3
+  weiss_3: !input weiss_3
   andere_aus: !input andere_aus
   richtung_helfer: !input richtung_helfer
+  # Farbangaben je Stimmung, leer = Farbe nicht ändern
+  farben: >
+    {% set ns = namespace(l=[]) %}
+    {% for art, rgb, k in [(farbart_1, farbe_1, weiss_1), (farbart_2, farbe_2, weiss_2),
+                           (farbart_3, farbe_3, weiss_3)] %}
+      {% set ns.l = ns.l + [{'rgb_color': rgb} if art == 'farbe' else
+                            {'color_temp_kelvin': k | int} if art == 'weiss' else {}] %}
+    {% endfor %}
+    {{ ns.l }}
   schritt: 10
   minimum: 3
   klick: "{{ trigger.event.data.click_type }}"
@@ -137,14 +256,15 @@ actions:
               hell: >
                 {{ {'single_push': hell_1, 'double_push': hell_2,
                     'triple_push': hell_3}[klick] | int }}
+              farbe: >
+                {{ farben[{'single_push': 0, 'double_push': 1, 'triple_push': 2}[klick]] }}
               weg: "{{ an | reject('in', ziel) | list if andere_aus else [] }}"
           - condition: "{{ ziel | count > 0 }}"
           - parallel:
               - action: light.turn_on
                 target:
                   entity_id: "{{ ziel }}"
-                data:
-                  brightness_pct: "{{ hell }}"
+                data: "{{ dict({'brightness_pct': hell}, **farbe) }}"
               - if: "{{ weg | count > 0 }}"
                 then:
                   - action: light.turn_off
@@ -168,6 +288,8 @@ actions:
                 {% elif start >= 98 %}{{ false }}
                 {% elif richtung_helfer | count > 0 %}{{ is_state(richtung_helfer, 'off') }}
                 {% else %}{{ start < 50 }}{% endif %}
+              # Aus dem Dunkeln gilt die Farbe von Stimmung 1, sonst bleibt sie
+              farbe: "{{ farben[0] if an | count == 0 else {} }}"
               delta: "{{ schritt if heller else -schritt }}"
           - condition: "{{ ziel | count > 0 }}"
           # Richtung merken, damit das nächste Halten in die Gegenrichtung geht
@@ -184,8 +306,8 @@ actions:
                 - action: light.turn_on
                   target:
                     entity_id: "{{ ziel }}"
-                  data:
-                    brightness_pct: >
-                      {{ [minimum, [100, start + delta * repeat.index] | min] | max }}
+                  data: >
+                    {{ dict({'brightness_pct': [minimum, [100, start + delta * repeat.index] | min] | max},
+                            **(farbe if repeat.index == 1 else {})) }}
                 - delay:
                     milliseconds: 200
