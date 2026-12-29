@@ -1,199 +1,191 @@
 blueprint:
-  name: Shelly Gen2 Taster – schnelle Klickerkennung
+  name: digitalSTROM-Taster (Shelly i4)
   description: >
-    Erkennt Single/Double/Triple-Klick selbst über btn_up-Events mit
-    konfigurierbarem Klick-Fenster. Long-Push dimmt alle gewählten Lampen,
-    die gerade an sind.
+    Ein Taster für den ganzen Raum, bedient wie bei digitalSTROM.
+    1x tippen: Stimmung 1 an, oder alles aus, wenn schon etwas an ist.
+    2x und 3x tippen: Stimmung 2 und 3.
+    Halten: dimmt die Lampen, die gerade an sind. Ist alles aus, wird
+    Stimmung 1 von unten hochgedimmt.
   domain: automation
   input:
-    shelly_device:
-      name: Shelly Gerät
+    taster:
+      name: Shelly i4
       selector:
         device:
           filter:
             - integration: shelly
-    channel:
-      name: Eingang / Kanal
-      description: Wert aus dem Event (`channel`) übernehmen. Bei deinem Plus 1 war es 1.
-      default: 0
+    kanal:
+      name: Eingang
+      description: S1 = 1, S2 = 2, S3 = 3, S4 = 4
+      default: 1
       selector:
         number:
-          min: 0
+          min: 1
           max: 4
           mode: box
-    click_window:
-      name: Klick-Fenster (ms)
-      description: Zeit, in der ein weiterer Klick als Doppel-/Dreifachklick zählt.
-      default: 300
+    lampen_1:
+      name: "1x tippen: Lampen"
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: light
+    hell_1:
+      name: "1x tippen: Helligkeit"
+      default: 100
       selector:
         number:
-          min: 100
-          max: 1000
-          step: 10
-          unit_of_measurement: ms
-    single_action:
-      name: Einfach-Klick
-      default: []
-      selector:
-        action: {}
-    double_action:
-      name: Doppel-Klick
-      default: []
-      selector:
-        action: {}
-    triple_action:
-      name: Dreifach-Klick
-      default: []
-      selector:
-        action: {}
-    dim_lights:
-      name: Dimmbare Lampen
-      description: Beim Halten werden nur die Lampen gedimmt, die gerade an sind.
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+    lampen_2:
+      name: "2x tippen: Lampen"
       default: []
       selector:
         entity:
           multiple: true
           filter:
             - domain: light
-    dim_step:
-      name: Dimm-Schritt (%)
-      default: 10
+    hell_2:
+      name: "2x tippen: Helligkeit"
+      default: 50
       selector:
         number:
-          min: 2
-          max: 25
+          min: 1
+          max: 100
           unit_of_measurement: "%"
-    dim_interval:
-      name: Dimm-Intervall (ms)
-      default: 200
+    lampen_3:
+      name: "3x tippen: Lampen"
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: light
+    hell_3:
+      name: "3x tippen: Helligkeit"
+      default: 100
       selector:
         number:
-          min: 50
-          max: 500
-          step: 10
-          unit_of_measurement: ms
-    dim_direction_helper:
-      name: Dimm-Richtung Helper (optional)
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+    andere_aus:
+      name: Andere Lampen ausschalten
       description: >
-        Input Boolean. Wenn gesetzt, wechselt die Richtung bei jedem Long-Push ab.
-        Leer lassen = Richtung nach durchschnittlicher Helligkeit.
-      default: ""
+        An: Eine Stimmung schaltet die Lampen der anderen Stimmungen aus.
+        Aus: Die anderen Lampen bleiben, wie sie sind.
+      default: true
+      selector:
+        boolean:
+    richtung_helfer:
+      name: Helfer für die Dimmrichtung (optional)
+      description: >
+        Ein Helfer vom Typ "Schalter". Damit wechselt die Richtung bei jedem
+        Halten. Ohne Helfer gilt: ab 50 % dunkler, darunter heller.
+      default: []
       selector:
         entity:
           filter:
             - domain: input_boolean
 
-mode: single
+# Loslassen (btn_up) startet die Automation neu und beendet so das Dimmen
+mode: restart
 max_exceeded: silent
 
 triggers:
   - trigger: event
     event_type: shelly.click
     event_data:
-      device_id: !input shelly_device
-      channel: !input channel
-      click_type: btn_up
-    id: up
-  - trigger: event
-    event_type: shelly.click
-    event_data:
-      device_id: !input shelly_device
-      channel: !input channel
-      click_type: long_push
-    id: long
+      device_id: !input taster
 
 variables:
-  dim_lights: !input dim_lights
-  dim_step: !input dim_step
-  dim_helper: !input dim_direction_helper
+  kanal: !input kanal
+  lampen_1: !input lampen_1
+  lampen_2: !input lampen_2
+  lampen_3: !input lampen_3
+  hell_1: !input hell_1
+  hell_2: !input hell_2
+  hell_3: !input hell_3
+  andere_aus: !input andere_aus
+  richtung_helfer: !input richtung_helfer
+  schritt: 10
+  minimum: 3
+  klick: "{{ trigger.event.data.click_type }}"
+  alle: "{{ (lampen_1 + lampen_2 + lampen_3) | unique | list }}"
+  an: "{{ alle | select('is_state', 'on') | list }}"
+
+conditions:
+  - "{{ trigger.event.data.channel | int == kanal | int }}"
 
 actions:
   - choose:
-      # ---------- LONG PUSH: dimmen ----------
-      - conditions:
-          - condition: trigger
-            id: long
+      # 1x tippen, etwas ist an: alles aus
+      - conditions: "{{ klick == 'single_push' and an | count > 0 }}"
+        sequence:
+          - action: light.turn_off
+            target:
+              entity_id: "{{ an }}"
+
+      # Stimmung 1, 2 oder 3 aufrufen
+      - conditions: "{{ klick in ['single_push', 'double_push', 'triple_push'] }}"
         sequence:
           - variables:
-              on_lights: >
-                {{ expand(dim_lights) | selectattr('state', 'eq', 'on')
-                   | map(attribute='entity_id') | list }}
-              direction: >
-                {% if dim_helper not in ['', none] %}
-                  {{ 1 if is_state(dim_helper, 'off') else -1 }}
-                {% else %}
-                  {% set br = expand(on_lights) | map(attribute='attributes.brightness')
-                              | map('int', 0) | list %}
-                  {{ -1 if br and (br | average) > 128 else 1 }}
-                {% endif %}
-          - repeat:
-              sequence:
-                - if:
-                    - condition: template
-                      value_template: >
-                        {{ expand(on_lights) | selectattr('state', 'eq', 'on') | list | count > 0 }}
-                  then:
-                    - action: light.turn_on
-                      target:
-                        entity_id: >
-                          {{ expand(on_lights) | selectattr('state', 'eq', 'on')
-                             | map(attribute='entity_id') | list }}
-                      data:
-                        brightness_step_pct: "{{ direction | int * dim_step | int }}"
-                # Intervall abwarten – Loslassen beendet die Schleife sofort
-                - wait_for_trigger:
-                    - trigger: event
-                      event_type: shelly.click
-                      event_data:
-                        device_id: !input shelly_device
-                        channel: !input channel
-                        click_type: btn_up
-                  timeout:
-                    milliseconds: !input dim_interval
-                  continue_on_timeout: true
-              until:
-                - condition: template
-                  value_template: "{{ wait.trigger is not none or repeat.index >= 300 }}"
-          - if:
-              - condition: template
-                value_template: "{{ dim_helper not in ['', none] and on_lights | count > 0 }}"
-            then:
-              - action: input_boolean.toggle
+              ziel: >
+                {{ {'single_push': lampen_1, 'double_push': lampen_2,
+                    'triple_push': lampen_3}[klick] }}
+              hell: >
+                {{ {'single_push': hell_1, 'double_push': hell_2,
+                    'triple_push': hell_3}[klick] | int }}
+              weg: "{{ an | reject('in', ziel) | list if andere_aus else [] }}"
+          - condition: "{{ ziel | count > 0 }}"
+          - parallel:
+              - action: light.turn_on
                 target:
-                  entity_id: "{{ dim_helper }}"
+                  entity_id: "{{ ziel }}"
+                data:
+                  brightness_pct: "{{ hell }}"
+              - if: "{{ weg | count > 0 }}"
+                then:
+                  - action: light.turn_off
+                    target:
+                      entity_id: "{{ weg }}"
 
-      # ---------- KLICKS zählen ----------
-      - conditions:
-          - condition: trigger
-            id: up
+      # Halten: dimmen, was an ist
+      - conditions: "{{ klick == 'long_push' }}"
         sequence:
-          - wait_for_trigger:
-              - trigger: event
-                event_type: shelly.click
-                event_data:
-                  device_id: !input shelly_device
-                  channel: !input channel
-                  click_type: btn_up
-            timeout:
-              milliseconds: !input click_window
-            continue_on_timeout: true
-          - if:
-              - condition: template
-                value_template: "{{ wait.trigger is none }}"
-            then: !input single_action
-            else:
-              - wait_for_trigger:
-                  - trigger: event
-                    event_type: shelly.click
-                    event_data:
-                      device_id: !input shelly_device
-                      channel: !input channel
-                      click_type: btn_up
-                timeout:
-                  milliseconds: !input click_window
-                continue_on_timeout: true
-              - if:
-                  - condition: template
-                    value_template: "{{ wait.trigger is none }}"
-                then: !input double_action
-                else: !input triple_action
+          - variables:
+              dimmbar: >
+                {{ expand(an) | selectattr('attributes.brightness', 'defined')
+                   | rejectattr('attributes.brightness', 'none')
+                   | map(attribute='entity_id') | list }}
+              ziel: "{{ dimmbar if an | count > 0 else lampen_1 }}"
+              start: >
+                {{ ((expand(dimmbar) | map(attribute='attributes.brightness') | max)
+                    / 2.55) | round(0) | int if dimmbar | count > 0 else 0 }}
+              heller: >
+                {% if start <= minimum %}{{ true }}
+                {% elif start >= 98 %}{{ false }}
+                {% elif richtung_helfer | count > 0 %}{{ is_state(richtung_helfer, 'off') }}
+                {% else %}{{ start < 50 }}{% endif %}
+              delta: "{{ schritt if heller else -schritt }}"
+          - condition: "{{ ziel | count > 0 }}"
+          # Richtung merken, damit das nächste Halten in die Gegenrichtung geht
+          - if: "{{ richtung_helfer | count > 0 }}"
+            then:
+              - action: "input_boolean.turn_{{ 'on' if heller else 'off' }}"
+                target:
+                  entity_id: "{{ richtung_helfer }}"
+          - repeat:
+              while: >
+                {% set vorher = start + delta * (repeat.index - 1) %}
+                {{ vorher < 100 if heller else vorher > minimum }}
+              sequence:
+                - action: light.turn_on
+                  target:
+                    entity_id: "{{ ziel }}"
+                  data:
+                    brightness_pct: >
+                      {{ [minimum, [100, start + delta * repeat.index] | min] | max }}
+                - delay:
+                    milliseconds: 200
